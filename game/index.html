@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flight Game</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000000; }
+  canvas { display: block; }
+  #ui { position: absolute; top: 10px; left: 10px; color: #00ff00; font-family: 'Courier New', monospace; font-size: 18px; pointer-events: none; }
+  #overlay { position: absolute; inset: 0; color: #00ff00; font-family: 'Courier New', monospace; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+  h1 { font-size: 48px; margin: 0 0 20px 0; }
+  p { font-size: 20px; margin: 10px 0; }
+</style>
+</head>
+<body>
+<div id="ui">ALT 1000ft | SPD 300kt | HDG 0deg | RINGS 0</div>
+<div id="overlay">
+  <h1>FLIGHT GAME</h1>
+  <p>Arrow keys / Mouse to fly</p>
+  <p>Space to start</p>
+</div>
+<canvas id="game"></canvas>
+<script>
+var canvas = document.getElementById('game');
+var ctx = canvas.getContext('2d');
+var ui = document.getElementById('ui');
+var overlay = document.getElementById('overlay');
+
+var width, height;
+function resize() {
+  width = window.innerWidth;
+  height = window.innerHeight;
+  canvas.width = width;
+  canvas.height = height;
+}
+window.addEventListener('resize', resize);
+resize();
+
+var plane = { x: width/2, y: height/2, angle: 0, speed: 300, altitude: 1000, heading: 0, alive: true };
+var keys = {};
+var ringsPassed = 0;
+var screen = 'title';
+var scrollX = 0;
+
+var terrainSegments = [];
+var segWidth = 200;
+var segCount = Math.ceil(width / segWidth) + 4;
+for (var i = 0; i < segCount; i++) {
+  terrainSegments.push({ x: i * segWidth, height: 40 + Math.random() * 80 });
+}
+
+var rings = [];
+var ringCount = 6;
+var ringSpacing = 500;
+for (var i = 0; i < ringCount; i++) {
+  rings.push({ x: 600 + i * ringSpacing, y: height/2 + (Math.random() - 0.5) * 150, radius: 50, passed: false });
+}
+
+var clouds = [];
+for (var i = 0; i < 6; i++) {
+  clouds.push({ x: Math.random() * width, y: Math.random() * height * 0.6, size: 50 + Math.random() * 70, speed: 30 + Math.random() * 30 });
+}
+
+function reset() {
+  plane = { x: width/2, y: height/2, angle: 0, speed: 300, altitude: 1000, heading: 0, alive: true };
+  ringsPassed = 0;
+  scrollX = 0;
+  screen = 'play';
+  overlay.style.display = 'none';
+  for (var i = 0; i < ringCount; i++) {
+    rings[i].x = 600 + i * ringSpacing;
+    rings[i].y = height/2 + (Math.random() - 0.5) * 150;
+    rings[i].passed = false;
+  }
+  for (var i = 0; i < segCount; i++) {
+    terrainSegments[i].x = i * segWidth;
+    terrainSegments[i].height = 40 + Math.random() * 80;
+  }
+}
+
+window.addEventListener('keydown', function(e) {
+  keys[e.code] = true;
+  if (e.code === 'Space' && screen !== 'play') { reset(); }
+  if (e.code === 'Escape') { screen = 'title'; overlay.style.display = 'flex'; overlay.innerHTML = '<h1>FLIGHT GAME</h1><p>Arrow keys / Mouse to fly</p><p>Space to start</p>'; }
+});
+window.addEventListener('keyup', function(e) { keys[e.code] = false; });
+window.addEventListener('blur', function() { keys = {}; });
+
+function getTerrainHeight(worldX) {
+  var h = 40;
+  for (var i = 0; i < terrainSegments.length - 1; i++) {
+    var swx = terrainSegments[i].x - scrollX;
+    var nwx = terrainSegments[i+1].x - scrollX;
+    if (worldX >= swx && worldX <= nwx) {
+      var t = (worldX - swx) / segWidth;
+      h = terrainSegments[i].height * (1-t) + terrainSegments[i+1].height * t;
+      break;
+    }
+  }
+  return h;
+}
+
+function update(dt) {
+  if (screen !== 'play') return;
+  var p = plane;
+  if (keys['KeyF']) p.speed = Math.min(p.speed + 150 * dt, 600);
+  if (keys['KeyS'] || keys['ArrowDown']) p.speed = Math.max(p.speed - 150 * dt, 120);
+  if (keys['ArrowLeft'] || keys['KeyA']) p.angle -= 3 * dt * 60;
+  if (keys['ArrowRight'] || keys['KeyD']) p.angle += 3 * dt * 60;
+  var rad = p.angle * Math.PI / 180;
+  var vx = Math.cos(rad) * p.speed;
+  var vy = Math.sin(rad) * p.speed;
+  p.x += vx * dt * 0.3;
+  p.y += vy * dt * 0.3;
+  scrollX += vx * dt;
+  var targetY = height/2;
+  p.y += (targetY - p.y) * 0.1 * dt * 60;
+  p.angle = Math.max(-45, Math.min(45, p.angle));
+  p.heading = p.angle;
+  p.altitude = Math.max(0, p.altitude - vy * 5 * dt);
+  for (var i = 0; i < terrainSegments.length; i++) {
+    var seg = terrainSegments[i];
+    seg.x -= vx * dt;
+    if (seg.x + segWidth < -segWidth) {
+      seg.x = Math.max.apply(null, terrainSegments.map(function(s) { return s.x; })) + segWidth;
+      seg.height = 40 + Math.random() * 80;
+    }
+  }
+  for (var i = 0; i < clouds.length; i++) {
+    var c = clouds[i];
+    c.x -= c.speed * dt;
+    if (c.x < -c.size) c.x = width + c.size;
+  }
+  for (var i = 0; i < rings.length; i++) {
+    var ring = rings[i];
+    ring.x -= vx * dt;
+    if (!ring.passed && ring.x + ring.radius < p.x) {
+      ring.passed = true;
+      ringsPassed++;
+    }
+    if (ring.x + ring.radius < -200) {
+      ring.x = Math.max.apply(null, rings.map(function(r) { return r.x; })) + ringSpacing;
+      ring.y = height/2 + (Math.random() - 0.5) * 200;
+      ring.passed = false;
+    }
+  }
+  var groundY = height - getTerrainHeight(p.x);
+  if (p.y + 25 > groundY) {
+    p.alive = false;
+    screen = 'over';
+    overlay.style.display = 'flex';
+    overlay.innerHTML = '<h1 style="color:#ff4444">CRASHED</h1><p>Rings: ' + ringsPassed + '</p><p>Space to restart</p>';
+  }
+  ui.textContent = 'ALT ' + Math.round(p.altitude) + 'ft | SPD ' + Math.round(p.speed) + 'kt | HDG ' + Math.round(p.heading) + 'deg | RINGS ' + ringsPassed;
+}
+
+function draw() {
+  try {
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, width, height);
+  var skyGrad = ctx.createLinearGradient(0, 0, 0, height * 0.7);
+  skyGrad.addColorStop(0, '#1a2a3a');
+  skyGrad.addColorStop(1, '#4a6a8a');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, width, height * 0.7);
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  for (var i = 0; i < clouds.length; i++) {
+    var c = clouds[i];
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, c.size * 0.4, 0, Math.PI * 2);
+    ctx.arc(c.x + c.size * 0.3, c.y - c.size * 0.2, c.size * 0.5, 0, Math.PI * 2);
+    ctx.arc(c.x + c.size * 0.6, c.y, c.size * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.moveTo(0, height);
+  for (var i = 0; i < terrainSegments.length; i++) {
+    var seg = terrainSegments[i];
+    var wx = seg.x - scrollX;
+    var gy = height - seg.height;
+    ctx.lineTo(wx, gy);
+  }
+  ctx.lineTo(width, height);
+  ctx.closePath();
+  var groundGrad = ctx.createLinearGradient(0, height - 100, 0, height);
+  groundGrad.addColorStop(0, '#1e331e');
+  groundGrad.addColorStop(1, '#2d4a2d');
+  ctx.fillStyle = groundGrad;
+  ctx.fill();
+  ctx.strokeStyle = '#00ff00';
+  ctx.lineWidth = 4;
+  ctx.fillStyle = 'rgba(0,255,0,0.1)';
+  for (var i = 0; i < rings.length; i++) {
+    var ring = rings[i];
+    if (ring.passed) continue;
+    var wx = ring.x - scrollX;
+    if (wx < -100 || wx > width + 100) continue;
+    ctx.beginPath();
+    ctx.arc(wx, ring.y, ring.radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fill();
+  }
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(p.angle * Math.PI / 180);
+  ctx.fillStyle = '#e0e0e0';
+  ctx.beginPath();
+  ctx.moveTo(-40, -12);
+  ctx.lineTo(40, 0);
+  ctx.lineTo(-40, 12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#ff6b35';
+  ctx.beginPath();
+  ctx.arc(-12, 0, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  if (screen === 'title') {
+    ctx.fillStyle = '#00ff00';
+    ctx.font = '48px "Courier New", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('FLIGHT GAME', width/2, height/2 - 40);
+    ctx.font = '24px "Courier New", monospace';
+    ctx.fillText('Arrow keys / Mouse to fly', width/2, height/2 + 20);
+    ctx.fillText('Space to start', width/2, height/2 + 60);
+  }
+  } catch(e) {
+    console.log('DRAW ERROR:', e);
+  }
+}
+
+var lastTime = 0;
+function loop(t) {
+  if (!lastTime) lastTime = t;
+  var dt = Math.min((t - lastTime) / 1000, 0.25);
+  lastTime = t;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
