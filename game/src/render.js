@@ -310,3 +310,5 @@ export function createRenderer(canvas) {
   return { clear, drawSky, drawClouds, drawTerrain, drawRunway, drawRings,
            drawPlane, drawHUD, drawTitle, drawGameOver, resize };
 }
+
+export { drawWeather, drawPowerups };
