@@ -271,6 +271,42 @@ export function createRenderer(canvas) {
     ctx.fillText('Space to restart', FIELD.width / 2, FIELD.height / 2 + 60);
   }
 
+  
+  function drawWeather(weather) {
+    if (weather === "clear") return;
+    ctx.save();
+    if (weather === "cloudy") {
+      ctx.fillStyle = "rgba(100, 100, 120, 0.3)";
+      ctx.fillRect(0, 0, FIELD.width, FIELD.height);
+    } else if (weather === "stormy") {
+      ctx.fillStyle = "rgba(60, 60, 80, 0.5)";
+      ctx.fillRect(0, 0, FIELD.width, FIELD.height);
+      ctx.strokeStyle = "rgba(200, 200, 255, 0.3)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 5; i++) {
+        ctx.beginPath();
+        ctx.moveTo(Math.random() * FIELD.width, 0);
+        ctx.lineTo(Math.random() * FIELD.width - 50, FIELD.height);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+  
+  function drawPowerups(powerups, scrollX) {
+    ctx.fillStyle = "#ffd700";
+    for (const p of powerups) {
+      const wx = p.x - scrollX;
+      if (wx < -50 || wx > FIELD.width + 50) continue;
+      ctx.beginPath();
+      ctx.arc(wx, p.y, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+  }
+  
   return { clear, drawSky, drawClouds, drawTerrain, drawRunway, drawRings,
            drawPlane, drawHUD, drawTitle, drawGameOver, resize };
 }

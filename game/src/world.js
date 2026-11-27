@@ -173,3 +173,54 @@ export function createWorld(random) {
     get targetsPassed() { return targetsPassed; },
   };
 }
+
+import { POWERUP, WEATHER } from './config.js';
+
+// Extended world state
+export function createWorldExtended(random) {
+  const base = createWorld(random);
+  
+  let powerups = [];
+  let weather = "clear";
+  let weatherTimer = 0;
+  let scoreMultiplier = 1;
+  
+  const origStep = base.step;
+  
+  base.step = function(input, dt) {
+    const events = origStep(input, dt);
+    
+    // Spawn power-ups
+    if (random() < POWERUP.spawnRate * dt * 60) {
+      powerups.push({
+        x: FIELD.width + 100,
+        y: 100 + random() * (FIELD.height - 200),
+        type: POWERUP.types[Math.floor(random() * POWERUP.types.length)],
+        active: true,
+      });
+    }
+    
+    // Update power-ups
+    powerups = powerups.filter(p => p.active && p.x > -50);
+    for (const p of powerups) {
+      p.x -= base.plane.speed * dt;
+    }
+    
+    // Weather system
+    weatherTimer += dt * 1000;
+    if (weatherTimer >= WEATHER.changeInterval) {
+      weatherTimer = 0;
+      weather = WEATHER.types[Math.floor(random() * WEATHER.types.length)];
+    }
+    
+    return { ...events, weather, powerups, scoreMultiplier };
+  };
+  
+  base.getWeather = () => weather;
+  base.getPowerups = () => powerups;
+  base.getScoreMultiplier = () => scoreMultiplier;
+  
+  return base;
+}
+
+export { createWorldExtended };

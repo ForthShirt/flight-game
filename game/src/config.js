@@ -33,3 +33,43 @@ export const PALETTE = {
 };
 export const FONT = '"Courier New", Courier, monospace';
 export const BEST_KEY = 'flight-game.best';
+
+
+// === ADDITIONAL FEATURES ===
+// Power-up system
+export const POWERUP = {
+  types: ["speed", "shield", "slow"],
+  duration: 5000, // ms
+  spawnRate: 0.002, // per frame
+  speedBoost: 1.5,
+  slowFactor: 0.5,
+};
+
+// Weather effects
+export const WEATHER = {
+  enabled: true,
+  types: ["clear", "cloudy", "stormy"],
+  changeInterval: 30000, // ms
+  stormVisibilityReduction: 0.3,
+};
+
+// Difficulty progression
+export const DIFFICULTY = {
+  baseSpeedIncrease: 0.02, // per second
+  maxSpeedCap: 800,
+  ringSizeReduction: 0.5, // per level
+};
+
+// Terrain variation
+export const TERRAIN_VARIATION = {
+  mountainChance: 0.15,
+  valleyChance: 0.1,
+  maxSlope: 30, // degrees
+};
+
+// Audio cues (visual only - no audio files)
+export const AUDIO_CUES = {
+  engineHumm: true,
+  stallWarning: true,
+  groundProximity: true,
+};
